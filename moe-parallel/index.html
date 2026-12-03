@@ -25,14 +25,18 @@ footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--ln);color:var
 <b>问题</b>　HP=4 按头分卡后每卡需存 172 GiB，超出单卡 HBM 109 GiB，专家不能全部常驻<br>
 <b>方法</b>　全部层时延与通信暴露来自 MLLM-Sim 单层仿真（comm_table 后端），通信代价按公式逐条手算复核
 </div>
+<a class=card href=mhmoe.html>
+<h2>MH-MoE 一层怎么走：16 张卡、两次换身份</h2>
+<p>MoE 这一段的数据流。卡片里的序列条显示每张卡手里握着整条序列的哪一段，箭头表示两次方向相反的交换：HP 换头、EP 换 token。逐步可点。</p>
+<span class=k>8 步</span><span class=k>MoE 段 22.85 ms</span><span class=k>每步带宽标注</span></a>
 <a class=card href=single-node.html>
 <h2>单机 16 卡：三种放置方案</h2>
 <p>专家不能全部常驻时，取权重过来（DDR 预取、邻卡 all-gather）还是把 token 送过去（头内 EP）。可切换序列长度与注意力稀疏口径，含单层流水与显存构成。</p>
-<span class=k>25K – 4M</span><span class=k>168K 层时延 32.3 ms</span><span class=k>每卡 HBM 对照</span></a>
+<span class=k>25K – 4M</span><span class=k>168K 层时延 31.9 ms</span><span class=k>每卡 HBM 对照</span></a>
 <a class=card href=dual-node.html>
 <h2>双机 32 卡：六条轴的穷举与裁决</h2>
 <p>机间 25 GB/s 下让哪条轴跨机。序列、MoE 头、头内专家、层、去噪分支、请求逐条裁决；两种可用方案权重摆法相同，差别在每层还是每步付一次慢链路。</p>
-<span class=k>45 组配置</span><span class=k>312 条通信记录复核</span><span class=k>CFG 跨机快 12%</span></a>
+<span class=k>45 组配置</span><span class=k>312 条通信记录复核</span><span class=k>CFG 跨机快 8.3%</span></a>
 <footer>
 口径：mot_mhlm full（约 969.5B）· 单个 MoE 层 · comm_table 后端 · 机内带宽取测试出口列 · 机间 25 GB/s（200 Gb/s）· 通信 MXFP8 · 单卡 HBM 上限 109 GiB<br>
 通信代价公式：时间 = max(机内字节 ÷ 机内带宽, 跨机字节 ÷ 机间带宽) + 14 μs，机内带宽按组内同机成员数取 4P/8P/16P 列

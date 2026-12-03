@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang=zh><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>MH-MoE 一层怎么走</title><style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#0b0e1a);--ink:light-dark(#10131c,#e9ecf5);--mute:light-dark(#596070,#9ba3b7);
+ --line:light-dark(#dde0e8,#283049);--zone:light-dark(#f1f4fb,#121730);--panel:light-dark(#fff,#0f1326);
+ --trk:light-dark(#eef1f6,#1b2138);--red:light-dark(#a32d2d,#ff8787);
+ --h0:#1240e0;--h1:#0c8599;--h2:#c2255c;--h3:#e67700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.w{max-width:1140px;margin:0 auto;padding:0 24px 80px}
+h1{font-size:26px;margin:40px 0 6px;line-height:1.35}
+.sub{color:var(--mute);font-size:13px;margin-bottom:20px}
+.sum{background:var(--zone);padding:14px 17px;border-radius:4px;font-size:13.5px;line-height:1.85;margin-bottom:26px}
+.sum b{font-weight:600}
+.stage{display:grid;grid-template-columns:minmax(560px,1fr) 360px;gap:28px;align-items:start}
+@media(max-width:980px){.stage{grid-template-columns:1fr}}
+.ctl{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+button{font:inherit;font-size:13px;padding:5px 13px;border:1px solid var(--line);background:var(--panel);
+ color:var(--mute);border-radius:4px;cursor:pointer}
+button.on{background:var(--h0);border-color:var(--h0);color:#fff;font-weight:600}
+button.nav{font-weight:600;color:var(--ink)}
+.card{border:1px solid var(--line);border-radius:5px;padding:15px 17px;background:var(--panel)}
+.card h3{margin:0 0 3px;font-size:15.5px}
+.card .gg{display:inline-block;font-size:11px;background:var(--trk);color:var(--mute);
+ border-radius:3px;padding:1px 7px;margin-left:8px;vertical-align:2px}
+.card p{margin:8px 0 0;font-size:13.5px;color:var(--ink);line-height:1.75}
+.meta{margin-top:11px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);line-height:1.8}
+.meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+.lg{display:flex;gap:15px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-top:12px;align-items:center}
+.lg i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.fine{color:var(--mute);font-size:12.5px;line-height:1.75;margin-top:22px}
+footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);color:var(--mute);font-size:12px;line-height:1.8}
+a{color:var(--h0)}
+</style></head><body><div class=w>
+<h1>MH-MoE 一层怎么走：16 张卡、两次换身份</h1>
+<div class=sub>970B 多头隐式 MoE · Ulysses=16 · HP=4 · 头内 EP=4 · 序列 168K · MLLM-Sim 仿真</div>
+<div class=sum>
+<b>为什么要换两次</b>　这个模型有 4 个 MoE 头，每个头自带 600 个专家。16 张卡放不下全部专家，于是沿两条轴切：<b>头</b>切给连续四张卡（HP），<b>每个头的 600 个专家</b>再切给跨步四张卡（EP）。<br>
+<b>结果</b>　一张卡只存「某一个头的 150 个专家」。可是注意力算完时，它手里是 1/16 条序列、四个头混在一起 —— 专家和 token 对不上，所以要换。<br>
+<b>两次换的方向相反</b>　HP 换的是<b>头</b>（行内，token 变多），EP 换的是 <b>token</b>（列内，序列凑完整）。看下面卡片里的序列条就知道每一步谁手里有什么。
+</div>
+<div class=ctl>
+ <button class=nav onclick="go(-1)">← 上一步</button>
+ <span id=btns></span>
+ <button class=nav onclick="go(1)">下一步 →</button>
+</div>
+<div class=stage>
+ <div><svg id=sv viewBox="0 0 660 560" style="width:100%;height:auto"></svg>
+  <div class=lg>
+   <span><i style="background:var(--h0)"></i>头 0</span><span><i style="background:var(--h1)"></i>头 1</span>
+   <span><i style="background:var(--h2)"></i>头 2</span><span><i style="background:var(--h3)"></i>头 3</span>
+   <span><i style="background:#9aa3ad"></i>四个头混在一起</span>
+   <span>序列条：16 格 = 整条序列切 16 份，实心 = 这张卡手里有</span>
+  </div>
+ </div>
+ <div class=card id=cd></div>
+</div>
+<p class=fine>一层共 33.07 ms，上面这 8 步是其中的 MoE 段，合计 22.85 ms；前面的注意力段 10.22 ms 不在图里。各步时长按通信事件分段统计，加总即为该值。通信 MXFP8，带宽按算子类型与组内卡数从实测表取（同样是 AllToAllv，16 卡组 170 GiB/s、4 卡组 221 GiB/s）。</p>
+<footer>MLLM-Sim 仿真，mot_mhlm full（约 969.5B，MoE 4 头 × 每头 600 专家、top-20），单个 MoE 层，comm_table 后端，A5-UBX-Server-16P 实测出口带宽。<br>
+<a href="index.html">← 回目录</a>　<a href="single-node.html">单机 16 卡三种放置方案</a>　<a href="dual-node.html">双机 32 卡策略穷举</a></footer>
+</div>
+<script>
+const S=[{"n": 1, "t": "入口：注意力刚算完", "g": "本卡", "arr": null, "tok": "own", "head": "all", "ex": null, "ms": 3.38, "d": "Ulysses 把头换回来之后，每张卡手里是自己那 1/16 条序列的全宽表示（10,504 token × 4096）。四个 MoE 头的内容还混在这 4096 维里。", "op": "NpuQuantMatmul / VwnGhcPost"}, {"n": 2, "t": "proj_in 降维，把四个头切开", "g": "本卡", "arr": null, "tok": "own", "head": "all4", "ex": null, "ms": null, "d": "4096 维降到 4 个头各 1024 维。此时每张卡仍只有 1/16 条序列，但四个头都有 —— 而这张卡只存了其中一个头的专家，所以必须换。", "op": "（并入上一步计时）"}, {"n": 3, "t": "HP 派发：换成一个头", "g": "row", "arr": "row", "tok": "row", "head": "own", "ex": null, "ms": 0.15, "mb": 43.0, "bw": "221 GiB/s", "bwr": "alltoallv 4P", "d": "连续四张卡一组做 AllToAllv，交换的是「头」这一维。换完每张卡只剩一个头，但 token 从 1/16 变成 1/4（42,016 个）。四组同时进行。", "op": "AllToAllv"}, {"n": 4, "t": "路由打分，每 token 选 20 个专家", "g": "本卡", "arr": null, "tok": "row", "head": "own", "ex": null, "ms": 2.37, "d": "在这 42,016 个 token 上给本头的 600 个专家打分，各取 top-20。但本卡只存了其中 150 个 —— 一个 token 的 20 个专家里，平均只有 5 个在本卡。", "op": "Bmm / Softmax / Topk"}, {"n": 5, "t": "EP 聚合：凑齐整条序列", "g": "col", "arr": "col", "tok": "all", "head": "own", "ex": "own150", "ms": 0.67, "mb": 51.1, "bw": "211 GiB/s", "bwr": "allgather 4P", "d": "同一个头的四张卡（跨 4 步取卡）AllGather，把四段 token 拼成完整的 168,064 个。现在每张卡看得到整条序列，但只算自己那 150 个专家。注意方向：这里搬的是 token，不是专家。", "op": "AllGather ×4"}, {"n": 6, "t": "算自己那 150 个专家", "g": "本卡", "arr": null, "tok": "all", "head": "own", "ex": "own150", "ms": 10.92, "d": "整条序列过本卡的 150 个专家，得到的是部分和 —— 每个 token 的 20 个专家分散在四张卡上，谁也没算全。这是整段最耗时的一步。", "op": "MoeTokenPermute / FusedGateUp / GroupedMatmul / FinalizeRouting"}, {"n": 7, "t": "EP 规约：部分和加回去", "g": "col", "arr": "colback", "tok": "row", "head": "own", "ex": null, "ms": 1.85, "mb": 177.5, "bw": "212 GiB/s", "bwr": "reducescatter 4P", "d": "ReduceScatter 把四张卡的部分和相加，同时把结果切回去：每张卡拿回自己那 1/4 段 token 的完整结果。", "op": "ReduceScatter"}, {"n": 8, "t": "HP 收回 + proj_out 升维", "g": "row", "arr": "rowback", "tok": "own", "head": "all", "ex": null, "ms": 3.51, "mb": 44.4, "bw": "221 GiB/s", "bwr": "alltoallv 4P", "d": "再做一次行内 AllToAllv 把头换回来，每张卡回到 1/16 条序列、四个头齐全，升维回 4096 接残差，进下一层。", "op": "AllToAllv / NpuQuantMatmul / VwnGhcPost"}];
+const HC=['#1240e0','#0c8599','#c2255c','#e67700'], GRAY='#9aa3ad';
+let k=0;
+const X0=86,Y0=40,CW=132,CH=104,GX=14,GY=16;
+function cardXY(c){return [X0+(c%4)*(CW+GX), Y0+((c/4|0))*(CH+GY)];}
+function seqBar(x,y,held,col){
+  let o='';const w=108,n=16,sw=w/n;
+  for(let i=0;i<n;i++){
+    const on=held.includes(i);
+    o+=`<rect x="${x+i*sw+.4}" y="${y}" width="${sw-.8}" height="9" rx="1"
+      fill="${on?col:'none'}" stroke="${on?'none':'var(--line)'}" stroke-width=".8"/>`;}
+  return o;
+}
+function draw(){
+ const s=S[k];let g='';
+ g+=`<defs><marker id=ah viewBox="0 0 8 8" refX=7 refY=4 markerWidth=5 markerHeight=5 orient=auto>
+   <path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker></defs>`;
+ // 列头 / 行头
+ for(let j=0;j<4;j++){const [x]=cardXY(j);
+   g+=`<text x="${x+CW/2}" y="26" text-anchor=middle font-size=11 fill="${HC[j]}">头 ${j} 的 600 个专家</text>`;}
+ for(let q=0;q<4;q++){const [,y]=cardXY(q*4);
+   g+=`<text x="78" y="${y+CH/2-4}" text-anchor=end font-size=11 fill="var(--mute)">第 ${q+1} 份</text>`
+    +`<text x="78" y="${y+CH/2+10}" text-anchor=end font-size=10 fill="var(--mute)">专家分片</text>`;}
+ // 箭头
+ const A=s.arr;
+ if(A==='row'||A==='rowback'){
+  for(let q=0;q<4;q++){const [,y]=cardXY(q*4);const x1=X0+6,x2=X0+4*CW+3*GX-6;
+   g+=`<line x1="${x1}" y1="${y+CH+GY/2}" x2="${x2}" y2="${y+CH+GY/2}" stroke="${HC[q]}" stroke-width="2"
+     marker-end="url(#ah)" marker-start="url(#ah)" color="${HC[q]}" opacity=".85"/>`;}
+ }
+ if(A==='col'||A==='colback'){
+  for(let j=0;j<4;j++){const [x]=cardXY(j);const y1=Y0+4,y2=Y0+4*CH+3*GY-4;
+   g+=`<line x1="${x+CW+GX/2}" y1="${y1}" x2="${x+CW+GX/2}" y2="${y2}" stroke="${HC[j]}" stroke-width="2"
+     marker-end="url(#ah)" marker-start="url(#ah)" color="${HC[j]}" opacity=".85"/>`;}
+ }
+ // 卡片
+ for(let c=0;c<16;c++){
+  const [x,y]=cardXY(c), q=c/4|0, j=c%4;
+  let held, col, hl, exl;
+  if(s.tok==='own') held=[c]; else if(s.tok==='row') held=[0,1,2,3].map(i=>q*4+i); else held=[...Array(16).keys()];
+  if(s.head==='all'){col=GRAY; hl='四个头混在一起';}
+  else if(s.head==='all4'){col=GRAY; hl='四个头，已切开';}
+  else {col=HC[j]; hl='头 '+j;}
+  exl = s.ex==='own150' ? '算 150 个专家' : '存 150 个专家（闲置）';
+  const act = (A==='row'||A==='rowback') ? HC[q] : (A==='col'||A==='colback') ? HC[j] : null;
+  g+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="6" fill="var(--panel)"
+    stroke="${act||'var(--line)'}" stroke-width="${act?1.8:1}"/>`;
+  g+=`<text x="${x+11}" y="${y+19}" font-size="11.5" fill="var(--mute)">卡 ${c}</text>`;
+  g+=`<text x="${x+CW-11}" y="${y+19}" text-anchor=end font-size="11" fill="${col}">${hl}</text>`;
+  g+=seqBar(x+12,y+30,held,col);
+  const tn = held.length*10504;
+  g+=`<text x="${x+11}" y="${y+56}" font-size="10.5" fill="var(--mute)">${tn.toLocaleString()} token</text>`;
+  g+=`<rect x="${x+11}" y="${y+66}" width="${CW-22}" height="26" rx="3"
+    fill="${s.ex==='own150'?col:'none'}" opacity="${s.ex==='own150'?.14:1}" stroke="var(--line)" stroke-width=".8"/>`;
+  g+=`<text x="${x+CW/2}" y="${y+83}" text-anchor=middle font-size="10.5"
+    fill="${s.ex==='own150'?col:'var(--mute)'}">${exl}</text>`;
+ }
+ document.getElementById('sv').innerHTML=g;
+ document.getElementById('btns').innerHTML=S.map((e,i)=>
+   `<button class="${i===k?'on':''}" onclick="k=${i};draw()">${e.n}</button>`).join('');
+ const m=[];
+ if(s.ms) m.push('用时 <b>'+s.ms.toFixed(2)+' ms</b>');
+ if(s.mb) m.push('搬 <b>'+s.mb+' MB</b>/卡');
+ if(s.bw) m.push(s.bw+'（表里 '+s.bwr+' 列）');
+ document.getElementById('cd').innerHTML=
+  `<h3>${s.n}. ${s.t}<span class=gg>${s.g==='row'?'行内 4 卡':s.g==='col'?'列内 4 卡':s.g}</span></h3>
+   <p>${s.d}</p><div class=meta>${s.op}<br>${m.join('　·　')}</div>`;
+}
+function go(d){k=(k+d+S.length)%S.length;draw();}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1);});
+draw();
+</script></body></html>
