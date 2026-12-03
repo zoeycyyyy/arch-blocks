@@ -67,8 +67,8 @@ const r=(k)=>D.runs[k+'_'+seq];
 const f=(x,n)=>x.toFixed(n===undefined?2:n);
 function axes(){
  const a=r('u32h4e4'),b=r('u16h4e4'),e8=r('u32h4e8');
- return [['序列　Ulysses=32','每层 2 次 AllToAllv','129 MB/卡，暴露 '+f(a.xme)+' ms',f(a.ls)+' ms','采用，记作甲',1],
-  ['去噪分支　CFG','每步 1 次 latent 交换',f(seq/16*4096*2/1e6,0)+' MB/卡，占一步 0.1%',f(b.ls)+' ms / 步','采用，记作乙',1],
+ return [['序列　Ulysses=32','每层 2 次 AllToAllv','129 MB/卡，暴露 '+f(a.xme)+' ms',f(a.ls)+' ms','采用',1],
+  ['去噪分支　CFG','每步 1 次 latent 交换',f(seq/16*4096*2/1e6,0)+' MB/卡，占一步 0.1%',f(b.ls)+' ms / 步','采用',1],
   ['头内专家　EP=8','每层 AllGather + ReduceScatter','387 MB/卡，暴露 '+f(e8.xme)+' ms',f(e8.ls)+' ms　+'+f((e8.ls/a.ls-1)*100,0)+'%','否决',2],
   ['MoE 头　HP=4','HP 组仅 4 张卡，恒在机内','无','—','不构成跨机轴',0],
   ['层　PP=2','每 42 层 1 次，流量极小','无','时延不变','否决：两机各闲一半',2],
@@ -82,16 +82,16 @@ function draw(){
  const a=r('u32h4e4'),b=r('u16h4e4'),A=2*(84*a.ls+a.outside),B=84*b.ls+b.outside;
  const mach=(l,rr,lab,wd)=>'<div class=mach><div class=mb>'+l[0]+'<small>'+l[1]+'</small></div><div class=lnk style="border-top:'+wd+'px solid #C00000;align-self:center;min-width:72px">'+lab+'</div><div class=mb>'+rr[0]+'<small>'+rr[1]+'</small></div></div>';
  document.getElementById('cmp').innerHTML=
-  '<div class=card><h3><em>甲</em>　序列跨机</h3><div class=mut style=font-size:12.5px>两台机器合起来算同一次前向，Ulysses=32</div>'
+  '<div class=card><h3>序列跨机</h3><div class=mut style=font-size:12.5px>两台机器合起来算同一次前向，Ulysses=32</div>'
   +mach(['机 A · 16 卡','前半段序列'],['机 B · 16 卡','后半段序列'],'每层 2 次',3)
   +'<div>一次前向 <b>'+f(a.ls)+' ms</b>/层 × 84 层 + 层外 '+f(a.outside)+' ms，其中每层跨机暴露 '+f(a.xme)+' ms</div>'
   +'<div class=mut style=font-size:12.5px>一个去噪步要 cond 与 uncond 两次前向，串行</div>'
-  +'<div style=margin-top:7px>每步 <span class=big>'+f(A)+'</span> ms　·　每卡 '+f(a.w+a.act,1)+' GiB</div></div>'
-  +'<div class="card win"><h3><em>乙</em>　CFG 跨机</h3><div class=mut style=font-size:12.5px>两台机器各算一个 CFG 分支，机内 Ulysses=16</div>'
+  +'<div style=margin-top:7px>每步 <span class=big>'+A.toFixed(0)+'</span> ms　·　每卡 '+f(a.w+a.act,1)+' GiB</div></div>'
+  +'<div class="card win"><h3>CFG 跨机</h3><div class=mut style=font-size:12.5px>两台机器各算一个 CFG 分支，机内 Ulysses=16</div>'
   +mach(['机 A · 16 卡','cond 整条序列'],['机 B · 16 卡','uncond 整条序列'],'每步 1 次',1)
   +'<div>一次前向 <b>'+f(b.ls)+' ms</b>/层 × 84 层 + 层外 '+f(b.outside)+' ms，跨机暴露 0</div>'
   +'<div class=mut style=font-size:12.5px>两个分支同时算，互不等待</div>'
-  +'<div style=margin-top:7px>每步 <span class="big hot">'+f(B)+'</span> ms　·　每卡 '+f(b.w+b.act,1)+' GiB　<span class=hot>快 '+f((A-B)/A*100,1)+'%</span></div></div>';
+  +'<div style=margin-top:7px>每步 <span class="big hot">'+B.toFixed(0)+'</span> ms　·　每卡 '+f(b.w+b.act,1)+' GiB　<span class=hot>快 '+f((A-B)/A*100,1)+'%</span></div></div>';
  const mx=Math.max(...ORD.map(k=>r(k)?r(k).ls:0));
  let h3='<tr><th>配置</th><th>层时延 ms</th><th style=width:46%>构成</th><th>跨机暴露</th><th>路由专家</th><th>每卡合计</th><th>装得下</th></tr>';
  ORD.forEach(k=>{const x=r(k); if(!x)return;
