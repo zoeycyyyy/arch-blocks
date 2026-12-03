@@ -42,7 +42,15 @@ table.bw th:first-child{text-align:left}
 table.bw td{padding:5px 16px;border-bottom:1px solid var(--line)}
 table.bw td.n{text-align:right;font-variant-numeric:tabular-nums}
 table.bw td.use{color:var(--h0);font-weight:700;background:light-dark(#eef3ff,#16203f)}
-.mono{color:var(--mute);font-size:11px;margin-left:9px}
+.scrollx{overflow-x:auto;margin:4px 0 12px}
+table.bw2{border-collapse:collapse;font-size:12px;white-space:nowrap}
+table.bw2 th{background:var(--zone);color:var(--mute);font-weight:600;text-align:right;padding:6px 11px;font-size:11.5px}
+table.bw2 th:first-child,table.bw2 th:nth-child(3){text-align:left}
+table.bw2 td{padding:5px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+table.bw2 td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.bw2 td.sh{font-size:11px;color:var(--mute);white-space:normal;max-width:190px;line-height:1.5}
+table.bw2 td.ok{color:var(--h1);font-weight:600}
+table.bw2 td.bad{color:var(--red);font-weight:700}.mono{color:var(--mute);font-size:11px;margin-left:9px}
 .usek{display:inline-block;width:11px;height:11px;border-radius:2px;background:light-dark(#eef3ff,#16203f);
  border:1px solid var(--h0);vertical-align:-1px}
 </style></head><body><div class=w>
@@ -77,6 +85,15 @@ table.bw td.use{color:var(--h0);font-weight:700;background:light-dark(#eef3ff,#1
 <b>机间</b> 23.28 GiB/s（= 25 GB/s，200 Gb/s 链路）　<b>点对点</b> 50 GiB/s　<b>固定开销</b> 14 μs/次　<b>一机</b> 16 卡<br>
 本页全部通信都在机内（单机 16 卡），所以跨机那一项为零。
 </p>
+<h2 class=h2b>每条通信的计算过程</h2>
+<p class=fine2>序列 168K、单机 16 卡、头内 EP=4，一层共 12 条集合通信记录。下表把每条的算式摊开，<b>手算与仿真逐条比对</b>。<br>
+<b>出口字节</b>：排除自己，<span class=mono>alltoallv / reducescatter</span> 每个对端收「输入 ÷ 组大小」，<span class=mono>allgather</span> 每个对端收整份输入；再乘以对端数（组大小 − 1）。<br>
+<b>8bit 的 scale 要算进去</b>：MXFP8 每 32 个值附一个 E8M0 字节。有时它是独立一条记录（如 <span class=mono>16×10504×1×4×6</span>），有时和 payload 同在一条记录的第二个输入张量（最后两行），两种都要把全部输入张量加起来。</p>
+<div class=scrollx><table class=bw2>
+<tr><th>算子</th><th>组</th><th>输入张量</th><th>输入 MB</th><th>每对端 MB</th><th>出口 MB</th><th>GiB/s</th><th>手算 μs</th><th>仿真 μs</th></tr>
+<tr><td>AllToAllv<span class=mono>attention</span></td><td class=n>16</td><td class=sh>16×10504×1×4×192 <span class=mono>float8_e4m3fn</span></td><td class=n>129.073</td><td class=n>129.073 ÷ 16</td><td class=n>121.006</td><td class=n>170</td><td class=n>676.9</td><td class="n ok">676.9</td></tr><tr><td>AllToAllv<span class=mono>attention</span></td><td class=n>16</td><td class=sh>16×10504×1×4×6 <span class=mono>float8_e8m0fnu</span></td><td class=n>4.034</td><td class=n>4.034 ÷ 16</td><td class=n>3.781</td><td class=n>170</td><td class=n>34.7</td><td class="n ok">34.7</td></tr><tr><td>AllToAllv<span class=mono>attention</span></td><td class=n>16</td><td class=sh>16×4×10504×1×64 <span class=mono>float8_e4m3fn</span></td><td class=n>43.024</td><td class=n>43.024 ÷ 16</td><td class=n>40.335</td><td class=n>170</td><td class=n>235.0</td><td class="n ok">235.0</td></tr><tr><td>AllToAllv<span class=mono>attention</span></td><td class=n>16</td><td class=sh>16×4×10504×1×2 <span class=mono>float8_e8m0fnu</span></td><td class=n>1.345</td><td class=n>1.345 ÷ 16</td><td class=n>1.260</td><td class=n>170</td><td class=n>20.9</td><td class="n ok">20.9</td></tr><tr><td>AllToAllv<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>4×10504×1024 <span class=mono>float8_e4m3fn</span></td><td class=n>43.024</td><td class=n>43.024 ÷ 4</td><td class=n>32.268</td><td class=n>221</td><td class=n>150.0</td><td class="n ok">150.0</td></tr><tr><td>AllToAllv<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>4×10504×16×2 <span class=mono>float8_e8m0fnu</span></td><td class=n>1.345</td><td class=n>1.345 ÷ 4</td><td class=n>1.008</td><td class=n>221</td><td class=n>18.2</td><td class="n ok">18.2</td></tr><tr><td>AllGather<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>42016×1×1024 <span class=mono>float8_e4m3fn</span></td><td class=n>43.024</td><td class=n>整份</td><td class=n>129.073</td><td class=n>211</td><td class=n>583.7</td><td class="n ok">583.7</td></tr><tr><td>AllGather<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>42016×1×16×2 <span class=mono>float8_e8m0fnu</span></td><td class=n>1.345</td><td class=n>整份</td><td class=n>4.034</td><td class=n>211</td><td class=n>31.8</td><td class="n ok">31.8</td></tr><tr><td>AllGather<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>42016×1×20 <span class=mono>float32</span></td><td class=n>3.361</td><td class=n>整份</td><td class=n>10.084</td><td class=n>211</td><td class=n>58.5</td><td class="n ok">58.5</td></tr><tr><td>AllGather<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>42016×1×20 <span class=mono>int32</span></td><td class=n>3.361</td><td class=n>整份</td><td class=n>10.084</td><td class=n>211</td><td class=n>58.5</td><td class="n ok">58.5</td></tr><tr><td>ReduceScatter<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>168064×1024 <span class=mono>float8_e4m3fn</span><br>168064×16×2 <span class=mono>float8_e8m0fnu</span></td><td class=n>177.476</td><td class=n>177.476 ÷ 4</td><td class=n>133.107</td><td class=n>212</td><td class=n>598.7</td><td class="n ok">598.7</td></tr><tr><td>AllToAllv<span class=mono>feed_forward</span></td><td class=n>4</td><td class=sh>42016×1024 <span class=mono>float8_e4m3fn</span><br>42016×16×2 <span class=mono>float8_e8m0fnu</span></td><td class=n>44.369</td><td class=n>44.369 ÷ 4</td><td class=n>33.277</td><td class=n>221</td><td class=n>154.2</td><td class="n ok">154.2</td></tr></table></div>
+<p class=fine2>时间 = 出口字节 ÷ (带宽 × 2<sup>30</sup>) × 10<sup>6</sup> + 14 μs。以第 7 行 AllGather 为例：42016×1024 个 FP8 值 = 43.024 MB，加 scale 1.345 MB；组内 4 卡，allgather 每个对端都要收整份，3 个对端 → 出口 129.073 MB；÷ 211 GiB/s = 569.7 μs，+14 = 583.7 μs，与仿真一致。<br>
+<b>12 条全部对上，最大偏差 0.0 μs。</b>本页全部通信在机内，跨机项为零；双机情形见<a href="dual-node.html">双机 32 卡</a>那页，312 条记录同样逐条复核过。</p>
 <p class=fine>一层共 33.07 ms，上面这 8 步是其中的 MoE 段，合计 22.85 ms；前面的注意力段 10.22 ms 不在图里。各步时长按通信事件分段统计，加总即为该值。通信 MXFP8，带宽按算子类型与组内卡数从实测表取（同样是 AllToAllv，16 卡组 170 GiB/s、4 卡组 221 GiB/s）。</p>
 <footer>MLLM-Sim 仿真，mot_mhlm full（约 969.5B，MoE 4 头 × 每头 600 专家、top-20），单个 MoE 层，comm_table 后端，A5-UBX-Server-16P 实测出口带宽。<br>
 <a href="index.html">← 回目录</a>　<a href="single-node.html">单机 16 卡三种放置方案</a>　<a href="dual-node.html">双机 32 卡策略穷举</a></footer>
