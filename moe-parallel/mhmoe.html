@@ -33,6 +33,18 @@ button.nav{font-weight:600;color:var(--ink)}
 .fine{color:var(--mute);font-size:12.5px;line-height:1.75;margin-top:22px}
 footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);color:var(--mute);font-size:12px;line-height:1.8}
 a{color:var(--h0)}
+.h2b{font-size:17px;margin:38px 0 6px}
+.fine2{color:var(--mute);font-size:12.5px;line-height:1.8;margin:6px 0 12px}
+.fine2 b{color:var(--ink)}
+table.bw{border-collapse:collapse;font-size:13px;margin:4px 0 14px}
+table.bw th{background:var(--zone);color:var(--mute);font-weight:600;text-align:right;padding:6px 16px;font-size:12px}
+table.bw th:first-child{text-align:left}
+table.bw td{padding:5px 16px;border-bottom:1px solid var(--line)}
+table.bw td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.bw td.use{color:var(--h0);font-weight:700;background:light-dark(#eef3ff,#16203f)}
+.mono{color:var(--mute);font-size:11px;margin-left:9px}
+.usek{display:inline-block;width:11px;height:11px;border-radius:2px;background:light-dark(#eef3ff,#16203f);
+ border:1px solid var(--h0);vertical-align:-1px}
 </style></head><body><div class=w>
 <h1>MH-MoE 一层怎么走：16 张卡、两次换身份</h1>
 <div class=sub>970B 多头隐式 MoE · Ulysses=16 · HP=4 · 头内 EP=4 · 序列 168K · MLLM-Sim 仿真</div>
@@ -57,6 +69,14 @@ a{color:var(--h0)}
  </div>
  <div class=card id=cd></div>
 </div>
+<h2 class=h2b>实测带宽表</h2>
+<p class=fine2>A5-UBX-Server-16P 的<b>每卡测试出口带宽</b>（GiB/s）。代价模型按<b>算子类型选行</b>、按<b>组内同机成员数选列</b>（向上取到 4P / 8P / 16P）。<span class=usek></span> 标出的是本页流程实际用到的格子——同样是 AllToAllv，16 卡组走 170、4 卡组走 221，差 30%。</p>
+<table class=bw><tr><th>算子</th><th>4P</th><th>8P</th><th>16P</th></tr><tr><td>AllToAllv<span class=mono>alltoallv</span></td><td class="n use">221</td><td class="n">219</td><td class="n use">170</td></tr><tr><td>AllGather<span class=mono>allgather</span></td><td class="n use">211</td><td class="n">181</td><td class="n">200</td></tr><tr><td>ReduceScatter<span class=mono>reducescatter</span></td><td class="n use">212</td><td class="n">152</td><td class="n">181</td></tr><tr><td>AllReduce<span class=mono>allreduce</span></td><td class="n">114</td><td class="n">85</td><td class="n">100</td></tr><tr><td>Scatter<span class=mono>scatter</span></td><td class="n">168</td><td class="n">180</td><td class="n">216</td></tr><tr><td>Broadcast<span class=mono>broadcast</span></td><td class="n">53</td><td class="n">96</td><td class="n">112</td></tr><tr><td>Reduce<span class=mono>reduce</span></td><td class="n">73</td><td class="n">79</td><td class="n">90</td></tr></table>
+<p class=fine2><b>代价公式</b>　时间 = max( 机内字节 ÷ 机内带宽 , 跨机字节 ÷ 机间带宽 ) + 14 μs<br>
+机内与机间取 max 不是求和，因为两条链路并行。字节数按「出口」口径算：排除自己，alltoallv 与 reducescatter 每个对端收 <span class=mono>输入 ÷ 组大小</span>，allgather 每个对端收<span class=mono>整份输入</span>。<br>
+<b>机间</b> 23.28 GiB/s（= 25 GB/s，200 Gb/s 链路）　<b>点对点</b> 50 GiB/s　<b>固定开销</b> 14 μs/次　<b>一机</b> 16 卡<br>
+本页全部通信都在机内（单机 16 卡），所以跨机那一项为零。
+</p>
 <p class=fine>一层共 33.07 ms，上面这 8 步是其中的 MoE 段，合计 22.85 ms；前面的注意力段 10.22 ms 不在图里。各步时长按通信事件分段统计，加总即为该值。通信 MXFP8，带宽按算子类型与组内卡数从实测表取（同样是 AllToAllv，16 卡组 170 GiB/s、4 卡组 221 GiB/s）。</p>
 <footer>MLLM-Sim 仿真，mot_mhlm full（约 969.5B，MoE 4 头 × 每头 600 专家、top-20），单个 MoE 层，comm_table 后端，A5-UBX-Server-16P 实测出口带宽。<br>
 <a href="index.html">← 回目录</a>　<a href="single-node.html">单机 16 卡三种放置方案</a>　<a href="dual-node.html">双机 32 卡策略穷举</a></footer>
