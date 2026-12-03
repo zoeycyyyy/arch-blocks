@@ -74,7 +74,8 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:80ch}li{margin:5px 0}
 .sn{font-size:15px;line-height:1.3}.sn small{display:block;color:var(--mute);font-size:13px}
 .best .sn b{color:var(--cobi)}.best .sn b::after{content:" 最优";font-size:12px;font-weight:400}
 .ob{position:relative;height:22px;background:var(--trk);display:flex;overflow:hidden}
-.ob i{display:block;height:100%;min-width:0}
+.fine{color:var(--muted);font-size:12.5px;line-height:1.75;margin:-4px 0 14px}
+.ob i{display:block;height:100%;min-width:3px}
 .cap{position:absolute;top:0;bottom:0;width:2px;background:#a32d2d}
 .lv{font-size:13px;color:var(--mute);margin-top:4px}
 .lv b{color:var(--ink);font-weight:600}.lv .o{color:#a32d2d;font-weight:600}
@@ -95,7 +96,8 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:80ch}li{margin:5px 0}
 
 <section class="band zone"><div class="wrap">
 <h2>总览</h2>
-<p>层时延由三段组成：算（灰）、等 AllToAllv（红）、取权重没藏住的部分（红）。红色就是省不掉的，其余都藏在算的后面。右边是每卡 HBM，竖线是 109 GiB 上限。</p>
+<p>层时延由三段组成：算（灰）、等 AllToAllv（红）、取权重没藏住的部分（红）。红色就是省不掉的，其余都藏在算的后面。右边是每卡 HBM，竖线是 109 GiB 上限，鼠标停在色块上看具体数值。</p>
+<p class="fine">灰色是每卡都要有一份、与分到哪个头无关的那部分权重，合计 <b>59.9 GiB</b>：qkvo 注意力投影 32.5（占 54%，每层 6 套按模态分开）、模态专家 17.4、共享专家 5.8、首尾 dense FFN 2.3、proj_in/out 1.3、router 与 norm 等 0.5。三个方案都把它按 16 卡分片、每层 all-gather 回来（3.35 ms，已被算盖住），所以灰色缩到 3.7 GiB；不分片则各加 56.1 GiB，方案一会变成 118.4 GiB 放不下。</p>
 <div class="rows" id="ov"></div>
 <div class="keys" id="ovk"></div>
 </div></section>
@@ -227,6 +229,7 @@ const f1=v=>Math.abs(v)>=100?v.toFixed(0):v.toFixed(1);
 const f2=v=>v.toFixed(2);
 const GC=['#C8CDD6','#868e96','#EF9F27','#1D9E75'];
 const MC=['#868e96','#1D9E75','#C8CDD6','#c2255c'];
+const MN=['每卡必备权重 qkvo 32.5 + 模态专家 17.4 + 共享专家 5.8 + dense FFN 2.3 + proj 1.3 + router/norm/VWN 0.5 —','路由专家','取回的缓冲','激活'];
 const R=(e)=>D.runs[S+'_'+T+'_'+e];
 function calc(){
 const r1=R(1),r4=R(4);if(!r1||!r4)return null;
@@ -234,9 +237,9 @@ const u=r1.uexp,c1=r1.mk/1000-u,c4=r4.mk/1000-u,a1=r1.act,a4=r4.act;
 const o={};
 o.base={c:c1,u,f:[],mem:[WN,WR,0,a1],run:r1};
 const rh=Math.max(0,Math.min(1,1-c1/PF));
-o.s1={c:c1,u,r:rh,f:[[(1-rh)*PF,'var(--amber)','DDR 取专家','h2d'],[FR,'var(--gray)','取副本权重','hccs']],mem:[WN/16,rh*WR,2*(1-rh)*WL+2*WNL,a1],ddr:(1-rh)*WR,run:r1};
-o.s2={c:c4,u,f:[[FR,'var(--gray)','取副本权重','hccs']],mem:[WN/16,WR/4,2*WNL,a4],run:r4};
-o.s3={c:c1,u,f:[[FC,'var(--teal)','4 卡取专家','hccs'],[FR,'var(--gray)','取副本权重','hccs']],mem:[WN/16,WR/4,2*WL+2*WNL,a1],run:r1};
+o.s1={c:c1,u,r:rh,f:[[(1-rh)*PF,'var(--amber)','DDR 取专家','h2d'],[FR,'var(--gray)','取每卡必备权重','hccs']],mem:[WN/16,rh*WR,2*(1-rh)*WL+2*WNL,a1],ddr:(1-rh)*WR,run:r1};
+o.s2={c:c4,u,f:[[FR,'var(--gray)','取每卡必备权重','hccs']],mem:[WN/16,WR/4,2*WNL,a4],run:r4};
+o.s3={c:c1,u,f:[[FC,'var(--teal)','4 卡取专家','hccs'],[FR,'var(--gray)','取每卡必备权重','hccs']],mem:[WN/16,WR/4,2*WL+2*WNL,a1],run:r1};
 for(const k in o){const x=o[k];const L={};for(const q of x.f)L[q[3]]=(L[q[3]]||0)+q[0];
  x.ft=Math.max(0,...Object.values(L),0);x.exp=Math.max(0,x.ft-x.c);x.t=x.c+x.u+x.exp;
  x.m=x.mem.reduce((a,b)=>a+b,0);x.ok=x.m<=CAP}
@@ -253,12 +256,12 @@ for(const k of ks){const x=o[k];
 h+=`<div class="row${k==best?' best':''}"><div class="sn"><b>${NM[k][0]}</b><small>${NM[k][1]}</small></div>
 <div><div class="ob"><i style="width:${pc(x.c)};background:#868e96"></i><i style="width:${pc(x.u)};background:#a32d2d"></i>${x.exp>.005?`<i style="width:${pc(x.exp)};background:#a32d2d;opacity:.6"></i>`:''}</div>
 <div class="lv"><b>${f1(x.t)} ms</b>　算 ${f1(x.c)}　<span class="o">等 AllToAllv ${f2(x.u)}</span>${x.ft>0?`　取权重 ${f2(x.ft)} ms ${x.exp>.005?'露出 '+f1(x.exp):'全藏住'}`:''}</div></div>
-<div><div class="ob"><i style="width:${mp(x.mem[0])};background:${MC[0]}"></i><i style="width:${mp(x.mem[1])};background:${MC[1]}"></i><i style="width:${mp(x.mem[2])};background:${MC[2]}"></i><i style="width:${mp(x.mem[3])};background:${MC[3]}"></i><span class="cap" style="left:${mp(CAP)}"></span></div>
+<div><div class="ob">${x.mem.map((v,i)=>v>.005?`<i style="width:${mp(v)};background:${MC[i]}" title="${MN[i]} ${f1(v)} GiB"></i>`:'').join('')}<span class="cap" style="left:${mp(CAP)}"></span></div>
 <div class="lv ${x.ok?'':'over'}"><b class="${x.ok?'':'over'}">${f1(x.m)} GiB</b>${x.ok?'':' 放不下'}${x.ddr?`　DDR ${f1(x.ddr)}`:''}</div></div></div>`}
 document.getElementById('ov').innerHTML=h;
 document.getElementById('ovk').innerHTML=
 `<span style="--k:#868e96">算</span><span style="--k:#a32d2d">等 AllToAllv，省不掉</span>`+
-`<span style="--k:${MC[0]}">副本权重</span><span style="--k:${MC[1]}">路由专家</span><span style="--k:${MC[2]}">取回的缓冲</span><span style="--k:${MC[3]}">激活</span><span style="--k:#a32d2d">109 GiB 上限</span>`;
+`<span style="--k:${MC[0]}">每卡必备权重 qkvo 等</span><span style="--k:${MC[1]}">路由专家</span><span style="--k:${MC[2]}">取回的缓冲</span><span style="--k:${MC[3]}">激活</span><span style="--k:#a32d2d">109 GiB 上限</span>`;
 return best}
 function strip(el,x,kel){
 const r=x.run,mk=r.mk,W=680,ml=70,mr=14,pw=W-ml-mr,lh=28,gap=30;
