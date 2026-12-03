@@ -5,7 +5,7 @@
  --bg:light-dark(#fff,#0b0e1a);--ink:light-dark(#10131c,#e9ecf5);--mute:light-dark(#596070,#9ba3b7);
  --line:light-dark(#dde0e8,#283049);--zone:light-dark(#f1f4fb,#121730);--panel:light-dark(#fff,#0f1326);
  --trk:light-dark(#eef1f6,#1b2138);--red:light-dark(#a32d2d,#ff8787);
- --h0:#1240e0;--h1:#0c8599;--h2:#c2255c;--h3:#e67700}
+ --h0:#1240e0;--h1:#0c8599;--h2:#c2255c;--h3:#e67700;--rl2:light-dark(#fbe9e9,#3a1a1a)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);
  font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
@@ -78,6 +78,112 @@ table.bw2 td.bad{color:var(--red);font-weight:700}.mono{color:var(--mute);font-s
  </div>
  <div class=card id=cd></div>
 </div>
+<h2 class=h2b>一层的流水：什么盖住了什么</h2>
+<p class=fine2>按真实 trace 画，横轴是层内 33.07 ms。上面一道是计算、下面一道是通信，每段都标出主算子与用时。
+通信画成<span style="color:#C00000">实心红</span>的两次直接计入层时延，<span style="color:#C00000">虚线框</span>的四次被计算盖住。<br>
+看两处关键重叠：<b>EP 聚合</b>（AllGather 733 μs）落在<b>共享专家</b>那段里，<b>EP 规约</b>（ReduceScatter 599 μs）落在<b>模态专家</b>那段里——
+这两类专家读的是同一份输入、与路由那条路没有依赖，所以能并行。而 Ulysses 的两次前后都没有独立计算可填，计算道上出现缺口。</p>
+<svg viewBox="-46 -4 1052 272" style="width:100%;height:auto" font-family="inherit">
+<line x1="0.0" y1="20" x2="0.0" y2="236" stroke="var(--line)" stroke-width=".7"/>
+<text x="0.0" y="13" font-size="9.5" fill="var(--mute)" text-anchor="middle">0 ms</text>
+<line x1="151.2" y1="20" x2="151.2" y2="236" stroke="var(--line)" stroke-width=".7"/>
+<text x="151.2" y="13" font-size="9.5" fill="var(--mute)" text-anchor="middle">5 ms</text>
+<line x1="302.4" y1="20" x2="302.4" y2="236" stroke="var(--line)" stroke-width=".7"/>
+<text x="302.4" y="13" font-size="9.5" fill="var(--mute)" text-anchor="middle">10 ms</text>
+<line x1="453.5" y1="20" x2="453.5" y2="236" stroke="var(--line)" stroke-width=".7"/>
+<text x="453.5" y="13" font-size="9.5" fill="var(--mute)" text-anchor="middle">15 ms</text>
+<line x1="604.7" y1="20" x2="604.7" y2="236" stroke="var(--line)" stroke-width=".7"/>
+<text x="604.7" y="13" font-size="9.5" fill="var(--mute)" text-anchor="middle">20 ms</text>
+<line x1="755.9" y1="20" x2="755.9" y2="236" stroke="var(--line)" stroke-width=".7"/>
+<text x="755.9" y="13" font-size="9.5" fill="var(--mute)" text-anchor="middle">25 ms</text>
+<line x1="907.1" y1="20" x2="907.1" y2="236" stroke="var(--line)" stroke-width=".7"/>
+<text x="907.1" y="13" font-size="9.5" fill="var(--mute)" text-anchor="middle">30 ms</text>
+<text x="0" y="42" font-size="10.5" fill="var(--mute)">计算</text>
+<rect x="0.0" y="48" width="21.7" height="30" rx="2" fill="#c3c9d4"/>
+<rect x="21.7" y="48" width="82.5" height="30" rx="2" fill="#8a93a3"/>
+<text x="63.0" y="67" font-size="8.5" fill="#fff" text-anchor="middle">注意力 qkv</text>
+<rect x="116.4" y="48" width="185.6" height="30" rx="2" fill="#8a93a3"/>
+<text x="209.2" y="67" font-size="8.5" fill="#fff" text-anchor="middle">注意力核心</text>
+<rect x="308.9" y="48" width="18.9" height="30" rx="2" fill="#8a93a3"/>
+<rect x="327.8" y="48" width="64.7" height="30" rx="2" fill="#c3c9d4"/>
+<text x="360.1" y="67" font-size="8.5" fill="#1F1F1F" text-anchor="middle">残差</text>
+<rect x="392.5" y="48" width="18.7" height="30" rx="2" fill="#dfe3ea"/>
+<rect x="411.2" y="48" width="52.7" height="30" rx="2" fill="#1d9e75"/>
+<text x="437.5" y="67" font-size="8.5" fill="#fff" text-anchor="middle">共享专家</text>
+<rect x="463.9" y="48" width="20.2" height="30" rx="2" fill="#dfe3ea"/>
+<rect x="484.1" y="48" width="3.3" height="30" rx="2" fill="#5c6b7a"/>
+<rect x="487.3" y="48" width="39.2" height="30" rx="2" fill="#1d9e75"/>
+<rect x="526.6" y="48" width="311.4" height="30" rx="2" fill="#5c6b7a"/>
+<text x="682.2" y="67" font-size="8.5" fill="#fff" text-anchor="middle">路由专家 150 个</text>
+<rect x="837.9" y="48" width="52.7" height="30" rx="2" fill="#13b886"/>
+<text x="864.3" y="67" font-size="8.5" fill="#fff" text-anchor="middle">模态专家</text>
+<rect x="893.9" y="48" width="39.2" height="30" rx="2" fill="#13b886"/>
+<rect x="933.1" y="48" width="28.2" height="30" rx="2" fill="#dfe3ea"/>
+<rect x="961.4" y="48" width="38.6" height="30" rx="2" fill="#c3c9d4"/>
+<rect x="104.2" y="48" width="12.2" height="30" fill="#C00000" opacity=".18"/>
+<rect x="302.0" y="48" width="6.9" height="30" fill="#C00000" opacity=".18"/>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<line x1="63.0" y1="78" x2="63.0" y2="90" stroke="var(--line)" stroke-width=".6"/>
+<text x="63.0" y="98" font-size="8.5" fill="var(--mute)" text-anchor="middle">NpuQuantMatmul　2727 μs</text>
+<line x1="209.2" y1="78" x2="209.2" y2="105" stroke="var(--line)" stroke-width=".6"/>
+<text x="209.2" y="113" font-size="8.5" fill="var(--mute)" text-anchor="middle">LowPrecisionAttention　6138 μs</text>
+<line x1="360.1" y1="78" x2="360.1" y2="90" stroke="var(--line)" stroke-width=".6"/>
+<text x="360.1" y="98" font-size="8.5" fill="var(--mute)" text-anchor="middle">VwnGhcPost / Pre　2140 μs</text>
+<line x1="437.5" y1="78" x2="437.5" y2="105" stroke="var(--line)" stroke-width=".6"/>
+<text x="437.5" y="113" font-size="8.5" fill="var(--mute)" text-anchor="middle">NpuQuantMatmul　1742 μs</text>
+<line x1="507.0" y1="78" x2="507.0" y2="90" stroke="var(--line)" stroke-width=".6"/>
+<text x="507.0" y="98" font-size="8.5" fill="var(--mute)" text-anchor="middle">NpuSwiglu　1297 μs</text>
+<line x1="682.2" y1="78" x2="682.2" y2="105" stroke="var(--line)" stroke-width=".6"/>
+<text x="682.2" y="113" font-size="8.5" fill="var(--mute)" text-anchor="middle">BlockDiffusionFusedGateUp / NpuGroupedMatmul　10298 μs</text>
+<line x1="864.3" y1="78" x2="864.3" y2="90" stroke="var(--line)" stroke-width=".6"/>
+<text x="864.3" y="98" font-size="8.5" fill="var(--mute)" text-anchor="middle">NpuQuantMatmul　1742 μs</text>
+<line x1="913.5" y1="78" x2="913.5" y2="105" stroke="var(--line)" stroke-width=".6"/>
+<text x="913.5" y="113" font-size="8.5" fill="var(--mute)" text-anchor="middle">NpuSwiglu　1297 μs</text>
+<line x1="980.7" y1="78" x2="980.7" y2="90" stroke="var(--line)" stroke-width=".6"/>
+<text x="980.7" y="98" font-size="8.5" fill="var(--mute)" text-anchor="middle">VwnGhcPost　1278 μs</text>
+<text x="0" y="162" font-size="10.5" fill="var(--mute)">通信</text>
+<rect x="94.9" y="168" width="21.5" height="24" rx="2" fill="#C00000" stroke="#C00000" stroke-width="0"/>
+<rect x="301.8" y="168" width="7.7" height="24" rx="2" fill="#C00000" stroke="#C00000" stroke-width="0"/>
+<rect x="411.2" y="168" width="5.1" height="24" rx="2" fill="var(--rl2)" stroke="#C00000" stroke-width="1" stroke-dasharray="3 2"/>
+<rect x="487.3" y="168" width="22.1" height="24" rx="2" fill="var(--rl2)" stroke="#C00000" stroke-width="1" stroke-dasharray="3 2"/>
+<rect x="837.9" y="168" width="18.1" height="24" rx="2" fill="var(--rl2)" stroke="#C00000" stroke-width="1" stroke-dasharray="3 2"/>
+<rect x="893.9" y="168" width="4.7" height="24" rx="2" fill="var(--rl2)" stroke="#C00000" stroke-width="1" stroke-dasharray="3 2"/>
+<line x1="105.6" y1="192" x2="105.6" y2="199" stroke="var(--line)" stroke-width=".6"/>
+<text x="105.6" y="208" font-size="8.8" fill="#C00000" text-anchor="middle">AllToAllv　712 μs</text>
+<text x="105.6" y="217" font-size="8" fill="var(--mute)" text-anchor="middle">Ulysses 派发</text>
+<line x1="305.7" y1="192" x2="305.7" y2="215" stroke="var(--line)" stroke-width=".6"/>
+<text x="305.7" y="224" font-size="8.8" fill="#C00000" text-anchor="middle">AllToAllv　255 μs</text>
+<text x="305.7" y="233" font-size="8" fill="var(--mute)" text-anchor="middle">Ulysses 收回</text>
+<line x1="413.7" y1="192" x2="413.7" y2="199" stroke="var(--line)" stroke-width=".6"/>
+<text x="413.7" y="208" font-size="8.8" fill="#C00000" text-anchor="middle">AllToAllv　168 μs</text>
+<text x="413.7" y="217" font-size="8" fill="var(--mute)" text-anchor="middle">HP 派发</text>
+<line x1="498.4" y1="192" x2="498.4" y2="215" stroke="var(--line)" stroke-width=".6"/>
+<text x="498.4" y="224" font-size="8.8" fill="#C00000" text-anchor="middle">AllGather　732 μs</text>
+<text x="498.4" y="233" font-size="8" fill="var(--mute)" text-anchor="middle">EP 聚合</text>
+<line x1="847.0" y1="192" x2="847.0" y2="199" stroke="var(--line)" stroke-width=".6"/>
+<text x="847.0" y="208" font-size="8.8" fill="#C00000" text-anchor="middle">ReduceScatter　599 μs</text>
+<text x="847.0" y="217" font-size="8" fill="var(--mute)" text-anchor="middle">EP 规约</text>
+<line x1="896.2" y1="192" x2="896.2" y2="215" stroke="var(--line)" stroke-width=".6"/>
+<text x="896.2" y="224" font-size="8.8" fill="#C00000" text-anchor="middle">AllToAllv　154 μs</text>
+<text x="896.2" y="233" font-size="8" fill="var(--mute)" text-anchor="middle">HP 收回</text>
+<text x="0" y="262" font-size="9" fill="#C00000">计算道上两处浅红缺口（403 μs、229 μs）没有计算可填，那两次 AllToAllv 直接计入层时延</text>
+</svg>
+<p class=fine2>通信总量 2621 μs，占层 7.9%；计入层时延的 633 μs，占层 1.9%。
+<b>BlockDiffusionFusedGateUp / NpuGroupedMatmul 那段 10298 μs 是单段最长的</b>，EP 规约必须等它整段跑完才能开始，所以只能靠它后面的模态专家来盖。
+方案二的可用窗口就是共享+模态专家合计 6.08 ms，EP 两次通信占去 1.33 ms（22%）。方案三搬的是权重、可提前一层取，窗口是整整一层，余量是方案二的五倍。</p>
 <h2 class=h2b>实测带宽表</h2>
 <p class=fine2>A5-UBX-Server-16P 的<b>每卡测试出口带宽</b>（GiB/s）。代价模型按<b>算子类型选行</b>、按<b>组内同机成员数选列</b>（向上取到 4P / 8P / 16P）。<span class=usek></span> 标出的是本页流程实际用到的格子——同样是 AllToAllv，16 卡组走 170、4 卡组走 221，差 30%。</p>
 <table class=bw><tr><th>算子</th><th>4P</th><th>8P</th><th>16P</th></tr><tr><td>AllToAllv<span class=mono>alltoallv</span></td><td class="n use">221</td><td class="n">219</td><td class="n use">170</td></tr><tr><td>AllGather<span class=mono>allgather</span></td><td class="n use">211</td><td class="n">181</td><td class="n">200</td></tr><tr><td>ReduceScatter<span class=mono>reducescatter</span></td><td class="n use">212</td><td class="n">152</td><td class="n">181</td></tr><tr><td>AllReduce<span class=mono>allreduce</span></td><td class="n">114</td><td class="n">85</td><td class="n">100</td></tr><tr><td>Scatter<span class=mono>scatter</span></td><td class="n">168</td><td class="n">180</td><td class="n">216</td></tr><tr><td>Broadcast<span class=mono>broadcast</span></td><td class="n">53</td><td class="n">96</td><td class="n">112</td></tr><tr><td>Reduce<span class=mono>reduce</span></td><td class="n">73</td><td class="n">79</td><td class="n">90</td></tr></table>
