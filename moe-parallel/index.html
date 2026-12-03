@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang=zh><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>MH-MoE 并行方案</title><style>
+:root{--r:#C00000;--g:#F2F2F2;--d:#1F1F1F;--m:#595959;--ln:#E4E4E4}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.7 -apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif;color:var(--d);background:#fff}
+.w{max-width:900px;margin:0 auto;padding:0 24px 80px}
+h1{font-size:27px;color:var(--r);margin:46px 0 8px;line-height:1.35}
+.sub{color:var(--m);font-size:13.5px;margin-bottom:26px}
+.sum{background:var(--g);padding:15px 18px;border-radius:3px;font-size:14px;line-height:1.85;margin-bottom:30px}
+.sum b{color:var(--d)}
+a.card{display:block;border:1px solid var(--ln);border-left:3px solid var(--r);border-radius:4px;
+ padding:18px 20px;margin-bottom:14px;text-decoration:none;color:inherit;transition:background .12s}
+a.card:hover{background:#FAFAFA}
+a.card h2{margin:0 0 5px;font-size:17px;color:var(--r)}
+a.card p{margin:0;font-size:13.5px;color:var(--m);line-height:1.7}
+.k{display:inline-block;background:var(--g);border-radius:2px;padding:1px 7px;margin:7px 6px 0 0;
+ font-size:12px;color:var(--m);font-variant-numeric:tabular-nums}
+footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--ln);color:var(--m);font-size:12px;line-height:1.8}
+</style></head><body><div class=w>
+<h1>MH-MoE 并行方案</h1>
+<div class=sub>970B 多头隐式 MoE 扩散模型在 A5-UBX-Server-16P 上的并行策略分析 · MLLM-Sim 仿真</div>
+<div class=sum>
+<b>模型</b>　84 层，4 个 MoE 头各自一套 600 专家、top-20，与传统 MoE 全模型共一套不同<br>
+<b>问题</b>　HP=4 按头分卡后每卡需存 172 GiB，超出单卡 HBM 109 GiB，专家不能全部常驻<br>
+<b>方法</b>　全部层时延与通信暴露来自 MLLM-Sim 单层仿真（comm_table 后端），通信代价按公式逐条手算复核
+</div>
+<a class=card href=single-node.html>
+<h2>单机 16 卡：三种放置方案</h2>
+<p>专家不能全部常驻时，取权重过来（DDR 预取、邻卡 all-gather）还是把 token 送过去（头内 EP）。可切换序列长度与注意力稀疏口径，含单层流水与显存构成。</p>
+<span class=k>25K – 4M</span><span class=k>168K 层时延 32.3 ms</span><span class=k>每卡 HBM 对照</span></a>
+<a class=card href=dual-node.html>
+<h2>双机 32 卡：六条轴的穷举与裁决</h2>
+<p>机间 25 GB/s 下让哪条轴跨机。序列、MoE 头、头内专家、层、去噪分支、请求逐条裁决；两种可用方案权重摆法相同，差别在每层还是每步付一次慢链路。</p>
+<span class=k>45 组配置</span><span class=k>312 条通信记录复核</span><span class=k>CFG 跨机快 12%</span></a>
+<footer>
+口径：mot_mhlm full（约 969.5B）· 单个 MoE 层 · comm_table 后端 · 机内带宽取测试出口列 · 机间 25 GB/s（200 Gb/s）· 通信 MXFP8 · 单卡 HBM 上限 109 GiB<br>
+通信代价公式：时间 = max(机内字节 ÷ 机内带宽, 跨机字节 ÷ 机间带宽) + 14 μs，机内带宽按组内同机成员数取 4P/8P/16P 列
+</footer></div></body></html>
