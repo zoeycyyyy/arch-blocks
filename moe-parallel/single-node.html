@@ -230,7 +230,7 @@ details.fine>div{padding:8px 0 0}
   </div>
   <ol class="s2s" id="s2s"></ol>
 </div>
-<p class="fine">序列 168K，Ulysses=16，HP=4，头内 EP=4，通信 MXFP8。层时延 39.6 ms，其中只有注意力前后那两次 Ulysses 的 0.60 ms 没被算盖住；HP 与 EP 的四次通信全部藏在计算后面。每格的 token 区间是该行四张卡在 HP 派发之后共同持有的那一段。</p>
+<p class="fine">序列 168K，Ulysses=16，HP=4，头内 EP=4，通信 MXFP8。<b>层内时延 33.07 ms</b>，十一步按通信事件分段、加总即为该值（embedding 与输出头每次前向只发生一次，不摊进层内，16 卡下另计 6.49 ms）。其中只有注意力前后那两次 Ulysses 的 0.60 ms 没被算盖住，HP 与 EP 的四次通信全部藏在计算后面。每格的 token 区间是该行四张卡在 HP 派发之后共同持有的那一段。</p>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -407,7 +407,7 @@ addEventListener('resize',()=>{clearTimeout(window._r);window._r=setTimeout(rend
 
 </script>
 <script>
-const S2={"T": 168064, "mk": 39568, "perCard": 10504, "quadTok": 42016, "steps": [{"n": 1, "t": "入层归一化 + qkv 投影", "g": "本卡", "sh": "10,504 token × 4096", "op": "NpuRmsNorm / NpuQuantMatmul", "us": 2179, "mb": null}, {"n": 2, "t": "Ulysses 派发 q/k/v", "g": "全 16 卡", "sh": "[16, 10504, 4, 192]", "op": "AllToAllv", "us": 677, "mb": 129.1, "exp": 368, "bw": "170 GiB/s", "bwr": "alltoallv 16P"}, {"n": 3, "t": "注意力", "g": "本卡", "sh": "4 个注意力头 × 全部 168,064 token × 64", "op": "RfBlockSelect / LowPrecisionAttention", "us": 4726, "mb": null}, {"n": 4, "t": "Ulysses 收回输出", "g": "全 16 卡", "sh": "[16, 4, 10504, 64]", "op": "AllToAllv", "us": 235, "mb": 43.0, "exp": 230, "bw": "170 GiB/s", "bwr": "alltoallv 16P"}, {"n": 5, "t": "o 投影 + proj_in 降维切头", "g": "本卡", "sh": "4096 → 4 个头 × 1024", "op": "NpuQuantMatmul", "us": 600, "mb": null}, {"n": 6, "t": "HP 派发：换成一个头", "g": "行内 4 卡", "sh": "[4, 10504, 1024]", "op": "AllToAllv", "us": 150, "mb": 43.0, "exp": 0, "bw": "221 GiB/s", "bwr": "alltoallv 4P"}, {"n": 7, "t": "路由打分，每 token 选 20/600", "g": "本卡", "sh": "42,016 token", "op": "Bmm / Softmax / Topk", "us": 422, "mb": null}, {"n": 8, "t": "EP 聚合：凑齐整条序列", "g": "列内 4 卡", "sh": "[42016, 1024] + 路由表", "op": "AllGather ×4", "us": 733, "mb": 51.1, "exp": 0, "bw": "211 GiB/s", "bwr": "allgather 4P"}, {"n": 9, "t": "算自己那 150 个专家", "g": "本卡", "sh": "全部 168,064 token × 150 个专家", "op": "MoeTokenPermute / FusedGateUp / GroupedMatmul / FinalizeRouting", "us": 9092, "mb": null}, {"n": 10, "t": "EP 规约：部分和加回去", "g": "列内 4 卡", "sh": "[168064, 1024]", "op": "ReduceScatter", "us": 599, "mb": 177.5, "exp": 0, "bw": "212 GiB/s", "bwr": "reducescatter 4P"}, {"n": 11, "t": "HP 收回：换回自己的 token", "g": "行内 4 卡", "sh": "[42016, 1024]", "op": "AllToAllv", "us": 154, "mb": 44.4, "exp": 0, "bw": "221 GiB/s", "bwr": "alltoallv 4P"}, {"n": 12, "t": "proj_out 升维 + 残差", "g": "本卡", "sh": "1024 → 4096", "op": "NpuQuantMatmul / VwnGhcPost", "us": 1704, "mb": null}]};
+const S2={"T": 168064, "ls": 33073, "exp": 598, "steps": [{"n": 1, "t": "入层归一化 + qkv 投影", "g": "本卡", "sh": "10,504 token × 4096", "op": "VwnGhcPre / NpuRmsNorm / NpuQuantMatmul", "ms": 3.14}, {"n": 2, "t": "Ulysses 派发 q/k/v", "g": "全 16 卡", "sh": "[16, 10504, 4, 192]", "op": "AllToAllv", "ms": 0.68, "mb": 129.1, "bw": "170 GiB/s", "bwr": "alltoallv 16P", "exp": 0.37}, {"n": 3, "t": "注意力", "g": "本卡", "sh": "4 个注意力头 × 全部 168,064 token × 64", "op": "RfBlockSelect / LowPrecisionAttention", "ms": 6.17}, {"n": 4, "t": "Ulysses 收回输出", "g": "全 16 卡", "sh": "[16, 4, 10504, 64]", "op": "AllToAllv", "ms": 0.23, "mb": 43.0, "bw": "170 GiB/s", "bwr": "alltoallv 16P", "exp": 0.23}, {"n": 5, "t": "o 投影 + proj_in 降维切头", "g": "本卡", "sh": "4096 → 4 个头 × 1024", "op": "NpuQuantMatmul / VwnGhcPost", "ms": 3.38}, {"n": 6, "t": "HP 派发：换成一个头", "g": "行内 4 卡", "sh": "[4, 10504, 1024]", "op": "AllToAllv", "ms": 0.15, "mb": 43.0, "bw": "221 GiB/s", "bwr": "alltoallv 4P"}, {"n": 7, "t": "路由打分，每 token 选 20/600", "g": "本卡", "sh": "42,016 token", "op": "Bmm / Softmax / Topk", "ms": 2.37}, {"n": 8, "t": "EP 聚合：凑齐整条序列", "g": "列内 4 卡", "sh": "[42016, 1024] + 路由表", "op": "AllGather ×4", "ms": 0.67, "mb": 51.1, "bw": "211 GiB/s", "bwr": "allgather 4P"}, {"n": 9, "t": "算自己那 150 个专家", "g": "本卡", "sh": "全部 168,064 token × 150 个专家", "op": "MoeTokenPermute / FusedGateUp / GroupedMatmul / FinalizeRouting", "ms": 10.92}, {"n": 10, "t": "EP 规约：部分和加回去", "g": "列内 4 卡", "sh": "[168064, 1024]", "op": "ReduceScatter", "ms": 1.85, "mb": 177.5, "bw": "212 GiB/s", "bwr": "reducescatter 4P"}, {"n": 11, "t": "HP 收回 + proj_out 升维 + 残差", "g": "行内 4 卡", "sh": "[42016, 1024] → 4096", "op": "AllToAllv / NpuQuantMatmul / VwnGhcPost", "ms": 3.51, "mb": 44.4, "bw": "221 GiB/s", "bwr": "alltoallv 4P"}]};
 const S2C=['#1240e0','#0c8599','#c2255c','#e67700'];
 function s2sel(k){
  const st=S2.steps[k];
@@ -424,8 +424,8 @@ function s2sel(k){
 (function(){const o=document.getElementById('s2s');
  o.innerHTML=S2.steps.map((s,i)=>'<li onclick="s2sel('+i+')"><span class=no>'+s.n+'</span><span><b>'+s.t+
   '</b><span class=sg>'+s.g+'</span><span class=sm>'+s.sh+'　·　'+s.op+(s.mb?'　·　'+s.mb+' MB　·　'+s.bw+'（表里 '+s.bwr+' 列）':'')+
-  (s.exp?'　·　<span style="color:var(--red)">露出 '+(s.exp/1000).toFixed(2)+' ms</span>':'')+'</span></span>'+
-  '<span class=st>'+(s.us/1000).toFixed(2)+' ms</span></li>').join('');
+  (s.exp?'　·　<span style="color:var(--red)">露出 '+s.exp.toFixed(2)+' ms</span>':'')+'</span></span>'+
+  '<span class=st>'+s.ms.toFixed(2)+' ms</span></li>').join('');
  s2sel(1);})();
 </script>
 </body></html>
