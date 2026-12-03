@@ -95,7 +95,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:80ch}li{margin:5px 0}
 
 <section class="band zone"><div class="wrap">
 <h2>总览</h2>
-<p>层时延由三段组成：算（灰）、等 Ulysses（红）、取权重没藏住的部分（红）。红色就是省不掉的，其余都藏在算的后面。右边是每卡 HBM，竖线是 109 GiB 上限。</p>
+<p>层时延由三段组成：算（灰）、等 AllToAllv（红）、取权重没藏住的部分（红）。红色就是省不掉的，其余都藏在算的后面。右边是每卡 HBM，竖线是 109 GiB 上限。</p>
 <div class="rows" id="ov"></div>
 <div class="keys" id="ovk"></div>
 </div></section>
@@ -211,7 +211,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:80ch}li{margin:5px 0}
 <li>仿真里 HP 与 EP 的通信被共享、模态专家完全盖住。没有建模通信与计算抢 HBM 带宽，真机上这些"藏"可能露出一部分。</li>
 <li>本页通信按 BF16 计价。Ulysses 与 HP 改 MXFP8 后暴露降到 0.43 倍；EP 不建议改，它本来就被盖住，压缩省不到时延却要付约 1 ms 的量化开销。</li>
 <li>HBM 上限 109 GiB 来自白皮书 128 GB 十进制 = 119.2 GiB 扣系统占用，以机器上 <code>npu-smi info</code> 为准。</li>
-<li>Ulysses 那两次 all-to-all 在 950 上没有通算融合算子（AllToAll+BatchMatMul 两个方向都明确不支持 950PR 与 950DT），只能靠把 token 分两块交错来藏。</li>
+<li>Ulysses 那两次 AllToAllv 在 950 上没有通算融合算子（AllToAll+BatchMatMul 两个方向都明确不支持 950PR 与 950DT），只能靠把 token 分两块交错来藏。</li>
 <li>rf_sparsity=0.98 实际密度不是 2.000%：按 128 块向上取整，25K 是 2.04%，168K 是 2.06%；0.99 在 168K 偏到 1.07%。</li>
 </ul>
 </div></section>
@@ -252,12 +252,12 @@ let h='<div class="row"><div class="hd">方案</div><div class="hd">层时延</d
 for(const k of ks){const x=o[k];
 h+=`<div class="row${k==best?' best':''}"><div class="sn"><b>${NM[k][0]}</b><small>${NM[k][1]}</small></div>
 <div><div class="ob"><i style="width:${pc(x.c)};background:#868e96"></i><i style="width:${pc(x.u)};background:#a32d2d"></i>${x.exp>.005?`<i style="width:${pc(x.exp)};background:#a32d2d;opacity:.6"></i>`:''}</div>
-<div class="lv"><b>${f1(x.t)} ms</b>　算 ${f1(x.c)}　<span class="o">等通信 ${f2(x.u+x.exp)}</span>${x.ft>0?`　取权重 ${f2(x.ft)} ms ${x.exp>.005?'露出 '+f1(x.exp):'全藏住'}`:''}</div></div>
+<div class="lv"><b>${f1(x.t)} ms</b>　算 ${f1(x.c)}　<span class="o">等 AllToAllv ${f2(x.u)}</span>${x.ft>0?`　取权重 ${f2(x.ft)} ms ${x.exp>.005?'露出 '+f1(x.exp):'全藏住'}`:''}</div></div>
 <div><div class="ob"><i style="width:${mp(x.mem[0])};background:${MC[0]}"></i><i style="width:${mp(x.mem[1])};background:${MC[1]}"></i><i style="width:${mp(x.mem[2])};background:${MC[2]}"></i><i style="width:${mp(x.mem[3])};background:${MC[3]}"></i><span class="cap" style="left:${mp(CAP)}"></span></div>
 <div class="lv ${x.ok?'':'over'}"><b class="${x.ok?'':'over'}">${f1(x.m)} GiB</b>${x.ok?'':' 放不下'}${x.ddr?`　DDR ${f1(x.ddr)}`:''}</div></div></div>`}
 document.getElementById('ov').innerHTML=h;
 document.getElementById('ovk').innerHTML=
-`<span style="--k:#868e96">算</span><span style="--k:#a32d2d">等通信，省不掉</span>`+
+`<span style="--k:#868e96">算</span><span style="--k:#a32d2d">等 AllToAllv，省不掉</span>`+
 `<span style="--k:${MC[0]}">副本权重</span><span style="--k:${MC[1]}">路由专家</span><span style="--k:${MC[2]}">取回的缓冲</span><span style="--k:${MC[3]}">激活</span><span style="--k:#a32d2d">109 GiB 上限</span>`;
 return best}
 function strip(el,x,kel){
@@ -299,7 +299,7 @@ for(const [v,cc,lb] of x.f)h+=`<span class="o" style="--k:${cc}">${lb}</span>`;
 document.getElementById(kel).innerHTML=h}
 function render(){
 const o=calc();if(!o)return;const r1=R(1),r4=R(4);
-document.getElementById('now').innerHTML=`每 query 保留 <b>${r1.keys.toLocaleString()}</b> 个 key，密度 <b>${r1.dens}%</b>　算 <b>${f1(o.base.c)} ms</b>　等 Ulysses <b>${f2(o.base.u)} ms</b>`;
+document.getElementById('now').innerHTML=`每 query 保留 <b>${r1.keys.toLocaleString()}</b> 个 key，密度 <b>${r1.dens}%</b>　算 <b>${f1(o.base.c)} ms</b>　等 AllToAllv <b>${f2(o.base.u)} ms</b>`;
 const best=overview(o);
 document.getElementById('s1fx').textContent=
 `取一层专家 = (1−r) × 1.504 GB ÷ 26 GB/s        走 H2D
@@ -344,10 +344,10 @@ document.getElementById('cmp').innerHTML=t+'</tbody>';
 document.getElementById('final').innerHTML=best?`<b>这个长度选 ${NM[best][0]}：</b>${f1(o[best].t)} ms/层，每卡 HBM ${f1(o[best].m)} GiB${o[best].ddr?`，另加 ${f1(o[best].ddr)} GiB DDR`:''}。`:'这个长度没有放得下的方案，需要对激活分块。';
 const tot=r1.cube+r1.vec+r1.mix;
 let e='<thead><tr><th>算力单元</th><th class="r">ms</th><th class="r">占比</th><th>哪些算子</th></tr></thead><tbody>';
-for(const [n,v,dd] of [['cube 矩阵单元',r1.cube,'to_qkv、to_out、共享与模态专家的两个 GEMM、路由专家的 down'],['vec 向量单元',r1.vec,'归一化、量化、RoPE、softmax、重排、finalize、残差'],['mix 融合核',r1.mix,'gate_up 与 rf_bsa，一个核里既有矩阵也有向量'],['等通信',o.base.u*1000,'两次 Ulysses，其余通信都被算盖住']])
+for(const [n,v,dd] of [['cube 矩阵单元',r1.cube,'to_qkv、to_out、共享与模态专家的两个 GEMM、路由专家的 down'],['vec 向量单元',r1.vec,'归一化、量化、RoPE、softmax、重排、finalize、残差'],['mix 融合核',r1.mix,'gate_up 与 rf_bsa，一个核里既有矩阵也有向量'],['等 AllToAllv',o.base.u*1000,'两次 Ulysses，其余通信都被算盖住']])
 e+=`<tr><td>${n}</td><td class="r">${f1(v/1000)}</td><td class="r">${(v/(tot+o.base.u*1000)*100).toFixed(0)}%</td><td>${dd}</td></tr>`;
 document.getElementById('eng').innerHTML=e+'</tbody>';
-document.getElementById('engnote').textContent=`vec 的算子数远多于 cube，都是小算子堆出来的。当前口径下这三类不重叠，相加 ${f1(tot/1000)} ms，再加等 Ulysses ${f2(o.base.u)} ms 就是层时延 ${f1(o.base.t)} ms。`;
+document.getElementById('engnote').textContent=`vec 的算子数远多于 cube，都是小算子堆出来的。当前口径下这三类不重叠，相加 ${f1(tot/1000)} ms，再加等 AllToAllv ${f2(o.base.u)} ms 就是层时延 ${f1(o.base.t)} ms。`;
 let sp='<thead><tr><th>序列</th><th class="r">固定 100 块</th><th class="r">0.98 比率</th><th class="r">0.99 比率</th><th class="r">层时延 三组</th></tr></thead><tbody>';
 for(const [s,lab] of SEQ){const g=k=>D.runs[k+'_'+s+'_1'];if(!g('sp098'))continue;
 sp+=`<tr${s==T?' class="hi"':''}><td>${lab}</td><td class="r">${g('blk100').keys.toLocaleString()} / ${g('blk100').dens}%</td><td class="r">${g('sp098').keys.toLocaleString()} / ${g('sp098').dens}%</td><td class="r">${g('sp099').keys.toLocaleString()} / ${g('sp099').dens}%</td><td class="r">${f1(g('blk100').mk/1000)} / ${f1(g('sp098').mk/1000)} / ${f1(g('sp099').mk/1000)}</td></tr>`}
