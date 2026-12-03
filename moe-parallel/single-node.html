@@ -78,6 +78,27 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:80ch}li{margin:5px 0}
 .fine a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
 details.fine{margin:-6px 0 14px}details.fine summary{cursor:pointer}
 details.fine>div{padding:8px 0 0}
+.s2{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:26px;align-items:start;margin-top:14px}
+@media(max-width:860px){.s2{grid-template-columns:1fr}}
+.s2g{display:grid;grid-template-columns:auto repeat(4,1fr);gap:6px;align-items:center}
+.s2lab{font-size:11px;color:var(--mute);text-align:center;line-height:1.3}
+.s2lab.s2rl{text-align:right;padding-right:4px;white-space:nowrap}
+.s2g i{display:flex;align-items:center;justify-content:center;height:46px;border-radius:5px;
+ border:1px solid var(--line);background:var(--panel);font-style:normal;font-size:12px;
+ font-variant-numeric:tabular-nums;color:var(--mute);transition:background .15s,border-color .15s,color .15s}
+.s2g i::before{content:"卡 " attr(data-c)}
+.s2g i.on{color:#fff;border-color:transparent}
+.s2cap{grid-column:1/-1;font-size:12px;color:var(--mute);padding-top:6px;min-height:34px;line-height:1.6}
+.s2s{list-style:none;margin:0;padding:0;counter-reset:s}
+.s2s li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:baseline;
+ padding:7px 9px;border-radius:5px;cursor:pointer;border:1px solid transparent}
+.s2s li:hover{background:var(--zone)}
+.s2s li.sel{background:var(--zone);border-color:var(--line)}
+.s2s li b{font-weight:600;font-size:13px}
+.s2s li .sg{font-size:11px;padding:1px 6px;border-radius:3px;background:var(--trk);color:var(--mute);margin-left:7px;white-space:nowrap}
+.s2s li .sm{display:block;font-size:11.5px;color:var(--mute);line-height:1.5;margin-top:1px}
+.s2s li .st{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.s2s li .no{color:var(--mute);font-size:11.5px;text-align:right}
 .ob i{display:block;height:100%;min-width:3px}
 .cap{position:absolute;top:0;bottom:0;width:2px;background:#a32d2d}
 .lv{font-size:13px;color:var(--mute);margin-top:4px}
@@ -193,6 +214,23 @@ details.fine>div{padding:8px 0 0}
 <h2>摆在一起</h2>
 <div class="scroll"><table id="cmp"></table></div>
 <div class="vd" id="final" style="--c:var(--cobi);margin-top:18px"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>方案二展开：16 张卡怎么走完一层</h2>
+<p>同一组 16 张卡，一层之内要按<b>三种不同的分组</b>轮流通信。把它们摆成 4×4 就看清楚了：<b>横着一行</b>是 HP 组（连续 4 张卡，分掉 4 个 MoE 头），<b>竖着一列</b>是头内 EP 组（跨 4 步取卡，同一个头的 600 个专家分成 4 份）。点左边的步骤看每一步是谁跟谁通信。</p>
+<div class="s2">
+  <div class="s2g">
+    <div class="s2lab"></div><div class="s2lab">头 0</div><div class="s2lab">头 1</div><div class="s2lab">头 2</div><div class="s2lab">头 3</div>
+    <div class="s2lab s2rl">token<br>0–42K</div><i data-c=0></i><i data-c=1></i><i data-c=2></i><i data-c=3></i>
+    <div class="s2lab s2rl">42–84K</div><i data-c=4></i><i data-c=5></i><i data-c=6></i><i data-c=7></i>
+    <div class="s2lab s2rl">84–126K</div><i data-c=8></i><i data-c=9></i><i data-c=10></i><i data-c=11></i>
+    <div class="s2lab s2rl">126–168K</div><i data-c=12></i><i data-c=13></i><i data-c=14></i><i data-c=15></i>
+    <div class="s2cap" id="s2cap"></div>
+  </div>
+  <ol class="s2s" id="s2s"></ol>
+</div>
+<p class="fine">序列 168K，Ulysses=16，HP=4，头内 EP=4，通信 MXFP8。层时延 39.6 ms，其中只有注意力前后那两次 Ulysses 的 0.60 ms 没被算盖住；HP 与 EP 的四次通信全部藏在计算后面。每格的 token 区间是该行四张卡在 HP 派发之后共同持有的那一段。</p>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -368,5 +406,26 @@ render();
 addEventListener('resize',()=>{clearTimeout(window._r);window._r=setTimeout(render,120)})}
 
 </script>
-</body>
-</html>
+<script>
+const S2={"T": 168064, "mk": 39568, "perCard": 10504, "quadTok": 42016, "steps": [{"n": 1, "t": "入层归一化 + qkv 投影", "g": "本卡", "sh": "10,504 token × 4096", "op": "NpuRmsNorm / NpuQuantMatmul", "us": 2179, "mb": null}, {"n": 2, "t": "Ulysses 派发 q/k/v", "g": "全 16 卡", "sh": "[16, 10504, 4, 192]", "op": "AllToAllv", "us": 677, "mb": 129.1, "exp": 368, "bw": "170 GiB/s", "bwr": "alltoallv 16P"}, {"n": 3, "t": "注意力", "g": "本卡", "sh": "4 个注意力头 × 全部 168,064 token × 64", "op": "RfBlockSelect / LowPrecisionAttention", "us": 4726, "mb": null}, {"n": 4, "t": "Ulysses 收回输出", "g": "全 16 卡", "sh": "[16, 4, 10504, 64]", "op": "AllToAllv", "us": 235, "mb": 43.0, "exp": 230, "bw": "170 GiB/s", "bwr": "alltoallv 16P"}, {"n": 5, "t": "o 投影 + proj_in 降维切头", "g": "本卡", "sh": "4096 → 4 个头 × 1024", "op": "NpuQuantMatmul", "us": 600, "mb": null}, {"n": 6, "t": "HP 派发：换成一个头", "g": "行内 4 卡", "sh": "[4, 10504, 1024]", "op": "AllToAllv", "us": 150, "mb": 43.0, "exp": 0, "bw": "221 GiB/s", "bwr": "alltoallv 4P"}, {"n": 7, "t": "路由打分，每 token 选 20/600", "g": "本卡", "sh": "42,016 token", "op": "Bmm / Softmax / Topk", "us": 422, "mb": null}, {"n": 8, "t": "EP 聚合：凑齐整条序列", "g": "列内 4 卡", "sh": "[42016, 1024] + 路由表", "op": "AllGather ×4", "us": 733, "mb": 51.1, "exp": 0, "bw": "211 GiB/s", "bwr": "allgather 4P"}, {"n": 9, "t": "算自己那 150 个专家", "g": "本卡", "sh": "全部 168,064 token × 150 个专家", "op": "MoeTokenPermute / FusedGateUp / GroupedMatmul / FinalizeRouting", "us": 9092, "mb": null}, {"n": 10, "t": "EP 规约：部分和加回去", "g": "列内 4 卡", "sh": "[168064, 1024]", "op": "ReduceScatter", "us": 599, "mb": 177.5, "exp": 0, "bw": "212 GiB/s", "bwr": "reducescatter 4P"}, {"n": 11, "t": "HP 收回：换回自己的 token", "g": "行内 4 卡", "sh": "[42016, 1024]", "op": "AllToAllv", "us": 154, "mb": 44.4, "exp": 0, "bw": "221 GiB/s", "bwr": "alltoallv 4P"}, {"n": 12, "t": "proj_out 升维 + 残差", "g": "本卡", "sh": "1024 → 4096", "op": "NpuQuantMatmul / VwnGhcPost", "us": 1704, "mb": null}]};
+const S2C=['#1240e0','#0c8599','#c2255c','#e67700'];
+function s2sel(k){
+ const st=S2.steps[k];
+ document.querySelectorAll('#s2s li').forEach((e,i)=>e.classList.toggle('sel',i===k));
+ document.querySelectorAll('.s2g i').forEach(e=>{const c=+e.dataset.c;let gi=-1;
+  if(st.g==='全 16 卡')gi=0; else if(st.g==='行内 4 卡')gi=(c/4|0); else if(st.g==='列内 4 卡')gi=c%4;
+  if(gi<0){e.className='';e.style.background='';}
+  else{e.className='on';e.style.background=S2C[gi];}});
+ const tip={'本卡':'每张卡各算各的，没有通信。','全 16 卡':'全部 16 张卡一次 AllToAllv，整机一个通信域。',
+  '行内 4 卡':'连续四张一组（0-3 / 4-7 / 8-11 / 12-15），四组同时进行，颜色区分组。',
+  '列内 4 卡':'跨步四张一组（0,4,8,12 / 1,5,9,13 / …），同一个头的四份专家凑在一起，四组同时进行。'}[st.g];
+ document.getElementById('s2cap').innerHTML='<b>'+st.g+'</b>　'+tip;
+}
+(function(){const o=document.getElementById('s2s');
+ o.innerHTML=S2.steps.map((s,i)=>'<li onclick="s2sel('+i+')"><span class=no>'+s.n+'</span><span><b>'+s.t+
+  '</b><span class=sg>'+s.g+'</span><span class=sm>'+s.sh+'　·　'+s.op+(s.mb?'　·　'+s.mb+' MB　·　'+s.bw+'（表里 '+s.bwr+' 列）':'')+
+  (s.exp?'　·　<span style="color:var(--red)">露出 '+(s.exp/1000).toFixed(2)+' ms</span>':'')+'</span></span>'+
+  '<span class=st>'+(s.us/1000).toFixed(2)+' ms</span></li>').join('');
+ s2sel(1);})();
+</script>
+</body></html>
